@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<title>Meteo – Starthelyek</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+    body {
+        background: #111;
+        color: white;
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 10px;
+    }
+    h2 {
+        margin: 0;
+        margin-bottom: 15px;
+        font-size: 24px;
+        text-align: center;
+    }
+    .spot {
+        background: #222;
+        border-radius: 15px;
+        padding: 15px;
+        margin-bottom: 15px;
+        box-shadow: 0 0 10px #000;
+    }
+    .value {
+        font-size: 18px;
+        margin: 3px 0;
+    }
+    .status {
+        font-size: 20px;
+        font-weight: bold;
+        padding: 6px;
+        border-radius: 8px;
+        text-align: center;
+        margin-top: 10px;
+    }
+    .green { background:#0a0; }
+    .yellow { background:#cc0; color:#000; }
+    .red { background:#a00; }
+
+    .arrow {
+        width: 50px;
+        height: 50px;
+        margin: 10px auto;
+        transition: transform 0.3s ease;
+    }
+</style>
+</head>
+<body>
+
+<h2>🚁 Siklóernyős Meteo – Élő adatok</h2>
+
+<div id="spots"></div>
+
+<script>
+// ==============================
+// Thingspeak csatornák
+// ==============================
+const spots = [
+    {
+        name: "Diósvölgy",
+        channel: 3206785,
+        readkey: "5Q2IRQ35R9NDXT5U"
+    },
+    {
+        name: "Attila domb",
+        channel: 3206787,
+        readkey: "01U9KSKP6526HFSH"
+    },
+    {
+        name: "Csolnok Mókus",
+        channel: 3206789,
+        readkey: "1UL2M4GJ6SW3R3HZ"
+    },
+    {
+        name: "Leányvár",
+        channel: 3206788,
+        readkey: "7V5QGA3SVNUCEGZ7"
+    }
+];
+
+// ------------------------------
+// Repülhetőség színkód
+// ------------------------------
+// Ezek állíthatók, ha szeretnéd!
+// ------------------------------
+function getFlyColor(ws) {
+    if (ws < 4) return {text:"Repülhető", color:"green"};
+    if (ws < 7) return {text:"Bizonytalan", color:"yellow"};
+    return {text:"Nem repülhető", color:"red"};
+}
+
+// ------------------------------
+// HTML előkészítés
+// ------------------------------
+function initLayout() {
+    let html = "";
+    for (let s of spots) {
+        html += `
+        <div class="spot" id="spot-${s.channel}">
+            <h3>${s.name}</h3>
+
+            <div class="value" id="temp-${s.channel}">Hőmérséklet: ...</div>
+            <div class="value" id="hum-${s.channel}">Páratartalom: ...</div>
+            <div class="value" id="ws-${s.channel}">Szélsebesség: ...</div>
+            <div class="value" id="wg-${s.channel}">Széllökés: ...</div>
+            <div class="value" id="wd-${s.channel}">Szélirány: ...</div>
+
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Arrow_up.svg/768px-Arrow_up.svg.png"
+                 class="arrow" id="arrow-${s.channel}">
+
+            <div class="status" id="status-${s.channel}">Betöltés...</div>
+        </div>
+        `;
+    }
+    document.getElementById("spots").innerHTML = html;
+}
+
+// ------------------------------
+// Lekérés + frissítés
+// ------------------------------
+function updateSpot(s) {
+
+    const url = `https://api.thingspeak.com/channels/${s.channel}/feeds.json?results=1&api_key=${s.readkey}`;
+
+    fetch(url)
+    .then(res => res.json())
+    .then(data => {
+
+        if (!data.feeds || data.feeds.length === 0) return;
+
+        const f = data.feeds[0];
+
+        const temp = parseFloat(f.field1);
+        const hum  = parseFloat(f.field2);
+        const ws   = parseFloat(f.field3);
+        const wg   = parseFloat(f.field4);
+        const deg  = parseFloat(f.field5);
+        const wdir = f.field6;
+
+        document.getElementById(`temp-${s.channel}`).innerText = "Hőmérséklet: " + temp + " °C";
+        document.getElementById(`hum-${s.channel}`).innerText  = "Páratartalom: " + hum + " %";
+        document.getElementById(`ws-${s.channel}`).innerText   = "Szélsebesség: " + ws + " m/s";
+        document.getElementById(`wg-${s.channel}`).innerText   = "Széllökés: " + wg + " m/s";
+        document.getElementById(`wd-${s.channel}`).innerText   = "Szélirány: " + wdir + " (" + deg + "°)";
+
+        // Szélirány nyíl forgatása
+        const arrow = document.getElementById(`arrow-${s.channel}`);
+        arrow.style.transform = `rotate(${deg}deg)`;
+
+        // Repülhetőség
+        const status = getFlyColor(ws);
+        const el = document.getElementById(`status-${s.channel}`);
+        el.innerText = status.text;
+        el.className = "status " + status.color;
+    });
+}
+
+function updateAll() {
+    for (let s of spots) updateSpot(s);
+}
+
+initLayout();
+updateAll();
+setInterval(updateAll, 60000); // 60 mp frissítés
+</script>
+
+</body>
+</html>
